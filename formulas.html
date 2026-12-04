@@ -4,7 +4,7 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title id="title">Calculadora AUC24 Vancomicina</title>
-  <link rel="stylesheet" href="./styles/styles.css?v=2.0.0">
+  <link rel="stylesheet" href="./styles/styles.css?v=2.0.1">
   <style>
     .formula-title { font-weight: bold; margin-bottom: 6px; }
     .card p { font-family: 'Segoe UI', Roboto, sans-serif; font-size: 15px; }
@@ -18,7 +18,7 @@
 
     <div class="card">
       <div class="formula-title" id="formula1Title"></div>
-      <p id="formula1Desc" class="math">ke = ln(Pico / Vale) / (T2 – T1)</p>
+      <p id="formula1Desc" class="math">ke = ln(Pico / Vale) / T2</p>
       <span class="info-icon" id="tooltipFormula1">
         <span class="info-tooltip" id="tooltipFormula1Text"></span>
       </span>
@@ -26,7 +26,7 @@
 
     <div class="card">
       <div class="formula-title" id="formula2Title"></div>
-      <p id="formula2Desc" class="math">Pico Real = Pico Medido / e<sup>–ke·(T1 – Tinf)</sup></p>
+      <p id="formula2Desc" class="math">Pico Real = Pico Medido · e<sup>ke·T1</sup></p>
       <span class="info-icon" id="tooltipFormula2">
         <span class="info-tooltip" id="tooltipFormula2Text"></span>
       </span>
@@ -34,7 +34,7 @@
 
     <div class="card">
       <div class="formula-title" id="formula3Title"></div>
-      <p id="formula3Desc" class="math">Vale Real = Vale Medido · e<sup>–ke·(Tau – T2)</sup></p>
+      <p id="formula3Desc" class="math">Vale Real = Vale Medido · e<sup>–ke·(Tau – Tinf – T1 – T2)</sup></p>
       <span class="info-icon" id="tooltipFormula3">
         <span class="info-tooltip" id="tooltipFormula3Text"></span>
       </span>
@@ -97,12 +97,20 @@
     </div>
 
     <div class="card">
+      <div class="formula-title" id="formula11Title"></div>
+      <p id="formula11Desc" class="math">AUC<sub>24</sub> Prevista = AUC<sub>24</sub> · (Nova Dose / Novo Tau) / (Dose / Tau)</p>
+      <span class="info-icon" id="tooltipFormula11">
+        <span class="info-tooltip" id="tooltipFormula11Text"></span>
+      </span>
+    </div>
+
+    <div class="card">
       <button class="btn" onclick="window.location.href = './index.html'" id="backButton"></button>
     </div>
   </div>
   <div id="footer"></div>
   <script>
-    fetch('./partials/header.html?v=2.0.0"')
+    fetch('./partials/header.html?v=2.0.1')
       .then(r => r.text())
       .then(html => {
         document.getElementById('header').innerHTML = html;
@@ -113,6 +121,6 @@
         document.getElementById('footer').innerHTML = html;
       });
   </script>
-  <script type="module" src="./controller/main.js?v=2.0.0"></script>
+  <script type="module" src="./controller/main.js?v=2.0.1"></script>
 </body>
 </html>
