@@ -1,7 +1,32 @@
 import { translations } from './i18n.js'
+import {
+  calcularKe,
+  calcularPicoReal,
+  calcularValeReal,
+  calcularAUCinf,
+  calcularAUCelim,
+  calcularAUC24,
+  calcularVd,
+  calcularPicoPrevisto,
+  calcularValePrevisto,
+  calcularAUC24Prevista,
+  validarEntradas,
+  validarPredicao
+} from './formulas.js'
 
 function getCurrentLang() {
   return localStorage.getItem('lang') || 'pt-BR'
+}
+
+const FALLBACK = {
+  errorCalcFirst: 'Error: Please calculate AUC24 first.',
+  errorInvalidInput: 'Error: all values must be positive numbers (T1 may be zero).',
+  errorPeakTrough: 'Error: the measured peak must be higher than the measured trough.',
+  errorSamplingTimes: 'Error: Tinf + T1 + T2 cannot exceed the dosing interval (Tau).'
+}
+
+function mensagem(chave) {
+  return translations[getCurrentLang()]?.[chave] || FALLBACK[chave]
 }
 
 let calculationData = {
@@ -16,59 +41,69 @@ let calculationData = {
   auc24: null
 }
 
+function lerNumero(id) {
+  return parseFloat(document.getElementById(id).value)
+}
+
+function mostrarAviso(texto) {
+  const warning = document.getElementById('warning')
+  warning.innerText = texto
+  warning.style.display = texto ? 'block' : 'none'
+}
+
 export function calculate() {
-  const dose = parseFloat(document.getElementById('dose').value)
-  const tau = parseFloat(document.getElementById('tau').value)
-  const tinf = parseFloat(document.getElementById('tinf').value)
-  const peak = parseFloat(document.getElementById('peak').value)
-  const t1 = parseFloat(document.getElementById('t1').value)
-  const trough = parseFloat(document.getElementById('trough').value)
-  const t2 = parseFloat(document.getElementById('t2').value)
-  calculationData.ke = Math.log(peak / trough) / (t2 - t1)
-  calculationData.truePeak = peak / Math.exp(-calculationData.ke * (t1 - tinf))
-  calculationData.trueTrough = trough * Math.exp(-calculationData.ke * (tau - t2))
-  const aucInf = ((calculationData.trueTrough + calculationData.truePeak) / 2) * tinf
-  const aucElim = (calculationData.truePeak - calculationData.trueTrough) / calculationData.ke
-  calculationData.auc24 = (aucInf + aucElim) * (24 / tau)
-  calculationData.vd = null
-  calculationData.cl = null
-  calculationData.dose = dose
-  calculationData.tau = tau
-  calculationData.tinf = tinf
-  document.getElementById('auc24').innerText = 'AUC 24 = ' + calculationData.auc24.toFixed(0) + ' μg/mL x h'
-  if (calculationData.auc24 < 400 || calculationData.auc24 > 600) {
-    const idealDose400 = Math.round((400 * dose) / calculationData.auc24 / (tau / 24))
-    const idealDose600 = Math.round((600 * dose) / calculationData.auc24 / (tau / 24))
-    const daily = (dose / (tau / 24)).toFixed(0)
-    const lang = getCurrentLang()
-    const warnTemplate = translations[lang].warningOutOfRange || 'Warning: this value is outside the 400-600 target range.\nYou are currently administering {current} mg per day.\nConsider adjusting the daily dose to {low} to {high} mg per day.'
-    const message = warnTemplate.replace('{current}', daily).replace('{low}', idealDose400).replace('{high}', idealDose600)
-    document.getElementById('warning').innerText = message
-    document.getElementById('warning').style.display = 'block'
+  const dose = lerNumero('dose')
+  const tau = lerNumero('tau')
+  const tinf = lerNumero('tinf')
+  const peak = lerNumero('peak')
+  const t1 = lerNumero('t1')
+  const trough = lerNumero('trough')
+  const t2 = lerNumero('t2')
+
+  const erro = validarEntradas({ dose, tau, tinf, pico: peak, t1, vale: trough, t2 })
+  if (erro) {
+    calculationData.auc24 = null
+    document.getElementById('auc24').innerText = ''
+    mostrarAviso(mensagem(erro))
+    return
+  }
+
+  const ke = calcularKe(peak, trough, t2)
+  const truePeak = calcularPicoReal(peak, ke, t1)
+  const trueTrough = calcularValeReal(trough, ke, tau, tinf, t1, t2)
+  const auc24 = calcularAUC24(calcularAUCinf(truePeak, trueTrough, tinf), calcularAUCelim(truePeak, trueTrough, ke), tau)
+  const vd = calcularVd(dose, ke, tinf, truePeak, trueTrough)
+  calculationData = { ke, truePeak, trueTrough, vd, cl: vd * ke, dose, tau, tinf, auc24 }
+
+  document.getElementById('auc24').innerText = 'AUC 24 = ' + auc24.toFixed(0) + ' μg/mL x h'
+  if (auc24 < 400 || auc24 > 600) {
+    const daily = dose * 24 / tau
+    const idealDose400 = Math.round(400 * daily / auc24)
+    const idealDose600 = Math.round(600 * daily / auc24)
+    const warnTemplate = translations[getCurrentLang()].warningOutOfRange || 'Warning: this value is outside the 400-600 target range.\nYou are currently administering {current} mg per day.\nConsider adjusting the daily dose to {low} to {high} mg per day.'
+    mostrarAviso(warnTemplate.replace('{current}', daily.toFixed(0)).replace('{low}', idealDose400).replace('{high}', idealDose600))
   } else {
-    document.getElementById('warning').style.display = 'none'
+    mostrarAviso('')
   }
 }
 
 export function predict() {
-  const newDose = parseFloat(document.getElementById('newDose').value)
-  const newTau = parseFloat(document.getElementById('newTau').value)
-  const newTinf = parseFloat(document.getElementById('newTinf').value)
-  if (!calculationData.ke || !calculationData.truePeak || !calculationData.trueTrough || !calculationData.dose || !calculationData.tau || !calculationData.tinf) {
-    const lang = getCurrentLang()
-    const errorMsg = translations[lang].errorCalcFirst || 'Error: Please calculate AUC24 first.'
-    alert(errorMsg)
+  const novaDose = lerNumero('newDose')
+  const novoTau = lerNumero('newTau')
+  const novoTinf = lerNumero('newTinf')
+  if (!calculationData.auc24) {
+    alert(mensagem('errorCalcFirst'))
     return
   }
-  if (!calculationData.vd) {
-    calculationData.vd = (calculationData.dose * (1 - Math.exp(-calculationData.ke * calculationData.tinf))) / (calculationData.tinf * calculationData.ke * (calculationData.truePeak - calculationData.trueTrough * Math.exp(-calculationData.ke * calculationData.tinf)))
+  const erro = validarPredicao({ novaDose, novoTau, novoTinf })
+  if (erro) {
+    alert(mensagem(erro))
+    return
   }
-  if (!calculationData.cl) {
-    calculationData.cl = calculationData.vd * calculationData.ke
-  }
-  const predictedPeak = (newDose / (calculationData.cl * newTinf)) * (1 - Math.exp(-calculationData.ke * newTinf)) / (1 - Math.exp(-calculationData.ke * newTau))
-  const predictedTrough = predictedPeak * Math.exp(-calculationData.ke * (newTau - newTinf))
-  const predictedAUC24 = (newDose * calculationData.auc24) / calculationData.dose
+  const { ke, cl, dose, tau, auc24 } = calculationData
+  const predictedPeak = calcularPicoPrevisto(novaDose, cl, ke, novoTinf, novoTau)
+  const predictedTrough = calcularValePrevisto(predictedPeak, ke, novoTinf, novoTau)
+  const predictedAUC24 = calcularAUC24Prevista(auc24, dose, tau, novaDose, novoTau)
   document.getElementById('predictedAUC24').innerText = 'Predicted AUC 24 = ' + predictedAUC24.toFixed(0) + ' μg/mL x h'
   document.getElementById('predictedPeak').innerText = 'Predicted Peak = ' + predictedPeak.toFixed(1) + ' μg/mL'
   document.getElementById('predictedTrough').innerText = 'Predicted Trough = ' + predictedTrough.toFixed(1) + ' μg/mL'
@@ -80,10 +115,7 @@ export function updateT2Difference() {
   if (!peakTimeValue || !troughTimeValue) {
     return
   }
-  const peakDate = new Date(peakTimeValue)
-  const troughDate = new Date(troughTimeValue)
-  const diffMs = troughDate - peakDate
-  const diffHours = diffMs / (1000 * 60 * 60)
+  const diffHours = (new Date(troughTimeValue) - new Date(peakTimeValue)) / (1000 * 60 * 60)
   document.getElementById('t2').value = diffHours.toFixed(2)
 }
 

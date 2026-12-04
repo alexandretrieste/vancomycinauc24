@@ -1,11 +1,13 @@
-const CACHE_NAME = 'auc24-cache-v1'
+const CACHE_NAME = 'auc24-cache-v2.0.1'
 const urlsToCache = [
   './',
   './index.html',
+  './formulas.html',
   './styles/styles.css',
   './styles/print.css',
   './controller/main.js',
   './controller/script.js',
+  './controller/formulas.js',
   './controller/datetime.js',
   './controller/print.js',
   './controller/i18n.js',
@@ -24,10 +26,20 @@ const urlsToCache = [
 ]
 
 self.addEventListener('install', (event) => {
+  self.skipWaiting()
   event.waitUntil(
     caches.open(CACHE_NAME).then((cache) => {
       return cache.addAll(urlsToCache)
     })
+  )
+})
+
+// Remove os caches de versões anteriores, para que ninguém continue usando fórmulas antigas.
+self.addEventListener('activate', (event) => {
+  event.waitUntil(
+    caches.keys()
+      .then((keys) => Promise.all(keys.filter((key) => key !== CACHE_NAME).map((key) => caches.delete(key))))
+      .then(() => self.clients.claim())
   )
 })
 
