@@ -4,7 +4,7 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title id="title">Calculadora AUC24 Vancomicina</title>
-  <link rel="stylesheet" href="./styles/styles.css?v=2.0.1">
+  <link rel="stylesheet" href="./styles/styles.css?v=2.0.2">
   <style>
     .formula-title { font-weight: bold; margin-bottom: 6px; }
     .card p { font-family: 'Segoe UI', Roboto, sans-serif; font-size: 15px; }
@@ -110,7 +110,7 @@
   </div>
   <div id="footer"></div>
   <script>
-    fetch('./partials/header.html?v=2.0.1')
+    fetch('./partials/header.html?v=2.0.2')
       .then(r => r.text())
       .then(html => {
         document.getElementById('header').innerHTML = html;
@@ -121,6 +121,6 @@
         document.getElementById('footer').innerHTML = html;
       });
   </script>
-  <script type="module" src="./controller/main.js?v=2.0.1"></script>
+  <script type="module" src="./controller/main.js?v=2.0.2"></script>
 </body>
 </html>
